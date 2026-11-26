@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JOCUL LITERELOR</title>
+<style>
+:root{--bg:#fff7e0;--card:#fff;--ink:#2b2b45;--p:#ff7a3d;--ok:#2bb673;--no:#e5484d;--tile:#6c5ce7;--slot:#e9e4ff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1b2e;--card:#2a2745;--ink:#f4f1ff;--slot:#3b3763}}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Comic Sans MS",system-ui,sans-serif;text-transform:uppercase;text-align:center;min-height:100vh}
+main{max-width:640px;margin:0 auto;padding:14px}
+h1{font-size:clamp(1.6rem,6vw,2.4rem);margin:8px 0;color:var(--p)}
+.card{background:var(--card);border-radius:24px;padding:18px;box-shadow:0 6px 0 rgba(0,0,0,.12)}
+p{font-size:1.15rem;line-height:1.5;margin:10px 0}
+button{font:inherit;text-transform:uppercase;cursor:pointer;border:0;border-radius:18px;color:#fff;font-weight:bold}
+.big{background:var(--p);font-size:1.5rem;padding:14px 30px;box-shadow:0 5px 0 #c9541d;margin-top:10px}
+.big:active{transform:translateY(4px);box-shadow:none}
+.bar{display:flex;justify-content:space-between;align-items:center;font-size:1.2rem;font-weight:bold}
+.bar button{background:var(--tile);padding:8px 14px;font-size:1rem}
+#pic{font-size:clamp(6rem,30vw,10rem);line-height:1.1;margin:6px 0;transition:transform .3s}
+#pic.pop{transform:scale(1.2) rotate(-6deg)}
+#slots{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:8px 0}
+.syl{display:flex;gap:5px;margin:0 14px}
+.slot{width:clamp(44px,13vw,62px);height:clamp(54px,15vw,72px);background:var(--slot);border-radius:14px;border:3px dashed #a29bfe;font-size:clamp(1.8rem,8vw,2.6rem);font-weight:bold;display:flex;align-items:center;justify-content:center}
+.slot.f{border-style:solid;border-color:var(--ok);color:var(--ok);animation:pop .3s}
+.slot.cur{border-color:var(--p);background:#ffe8d8}
+@media (prefers-color-scheme:dark){.slot.cur{background:#4a3550}}
+.syl .slot{transition:transform .2s,color .2s,background .2s}
+.syl.good .slot{color:#fff;background:var(--ok);border-color:var(--ok)}
+.syl.hl .slot{transform:scale(1.4);color:#fff;background:#ff3d81;border-color:#ff3d81;z-index:2}
+.syl.hl2 .slot{transform:scale(1.2);color:#fff;background:#0984e3;border-color:#0984e3}
+@keyframes pop{50%{transform:scale(1.25)}}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px}
+.tile{width:clamp(54px,16vw,72px);height:clamp(54px,16vw,72px);background:var(--tile);font-size:clamp(1.8rem,8vw,2.6rem);box-shadow:0 5px 0 #4a3fb8}
+.tile:active{transform:translateY(4px);box-shadow:none}
+.tile.used{visibility:hidden}
+.tile,.slot{touch-action:none;user-select:none;-webkit-user-select:none}
+.tile{cursor:grab}
+.tile.drag,.slot.lift{opacity:.3}
+.slot.f,.slot:not(:empty){cursor:grab}
+.ghost{position:fixed;transform:translate(-50%,-50%) scale(1.2) rotate(-5deg);pointer-events:none;width:64px;height:64px;background:var(--tile);color:#fff;border-radius:18px;font-size:2rem;font-weight:bold;display:flex;align-items:center;justify-content:center;z-index:50;box-shadow:0 10px 18px rgba(0,0,0,.35)}
+.tile.bad{background:var(--no);animation:shake .4s}
+#msg{min-height:3.2em;font-size:1.25rem;font-weight:bold;margin:6px 0}
+#end .stars{font-size:3rem}
+.hide{display:none}
+canvas{position:fixed;inset:0;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+<h1>🔤 JOCUL LITERELOR</h1>
+
+<section id="start" class="card">
+  <p>🎯 PRIVEȘTE IMAGINEA.</p>
+  <p>👆 TRAGE LITERELE ÎN CĂSUȚE, CA SĂ FORMEZI CUVÂNTUL.</p>
+  <p>🔊 APASĂ PE DIFUZOR, CA SĂ ASCULȚI DIN NOU.</p>
+  <button class="big" id="go">▶ START</button>
+</section>
+
+<section id="game" class="card hide">
+  <div class="bar"><span id="count">1 / 10</span><span id="stars">⭐ 0</span><button id="hear" aria-label="ASCULTĂ">🔊 ASCULTĂ</button></div>
+  <div id="pic" aria-hidden="true"></div>
+  <div id="slots"></div>
+  <div id="msg"></div>
+  <div id="tiles"></div>
+  <button class="big" id="undo" style="font-size:1.1rem;padding:8px 18px;background:var(--tile);box-shadow:0 4px 0 #4a3fb8">⌫ ȘTERGE</button>
+</section>
+
+<section id="end" class="card hide">
+  <div class="stars" id="endstars"></div>
+  <p id="endtxt"></p>
+  <button class="big" id="again">🔁 JOACĂ DIN NOU</button>
+</section>
+</main>
+<canvas id="cv"></canvas>
+
+<script>
+// Cuvinte: max. 3 silabe, max. 3 sunete/silabă, primul sunet = consoană. Ș, Ț = un sunet.
+const WORDS=[
+["🌙","LU-NĂ"],["🍎","MĂR"],["🐱","PI-SI-CĂ"],["🏠","CA-SĂ"],["🎈","BA-LON"],["🦀","RAC"],
+["🐴","CAL"],["🐥","PUI"],["👨‍🍼","TA-TĂ"],["🍌","BA-NA-NĂ"],["🐟","PEȘ-TE"],["🦁","LEU"],
+["🔥","FOC"],["🪆","PĂ-PU-ȘĂ"],["🍅","RO-ȘI-E"],["🚗","MA-ȘI-NĂ"],["🦆","RA-ȚĂ"],["🐄","VA-CĂ"],
+["🌞","SOA-RE"],["🐍","ȘAR-PE"],["🤱","MA-MĂ"],["🐶","CĂ-ȚEL"],
+["🐜","FUR-NI-CĂ"],["🐓","CO-COȘ"],["🍒","VI-ȘI-NĂ"],["🥛","PA-HAR"],
+["📖","CAR-TE"],["🐮","VI-ȚEL"],["🦷","DIN-TE"],["😛","LIM-BĂ"],
+["🧱","ZID"],["☁️","NOR"],["🚿","DUȘ"],["🥕","MOR-COV"],["🥔","CAR-TOF"],["🎱","BI-LĂ"],["🚢","NA-VĂ"],["👄","GU-RĂ"],
+["🧢","ȘAP-CĂ"],["🛏️","PAT"],["⛺","TA-BĂ-RĂ"],["🤖","RO-BOT"],["📞","TE-LE-FON"],["💡","BEC"],["🍞","PÂI-NE"],["🧂","SA-RE"],
+["🥓","ȘUN-CĂ"],["🌲","PĂ-DU-RE"],["⛰️","MUN-TE"],["🌉","POD"],["⛵","BAR-CĂ"],["👧","FE-TI-ȚĂ"],["🧒","CO-PIL"],
+["👵","BU-NI-CĂ"],["👴","BU-NIC"],["👃","NAS"],["✋","MÂ-NĂ"],["🐦","PA-SĂ-RE"],["🦟","ȚÂN-ȚAR"],["🪰","MUS-CĂ"],
+["🦎","ȘO-PÂR-LĂ"],["🥄","LIN-GU-RĂ"],["🐺","LUP"],["🦊","VUL-PE"],["🦉","BUF-NI-ȚĂ"],["🏘️","CA-SE"],["🐪","CĂ-MI-LĂ"],
+["🐒","MAI-MU-ȚĂ"],["🐋","BA-LE-NĂ"],["🐬","DEL-FIN"],["🍉","PE-PE-NE"],["🥗","SA-LA-TĂ"],["🍕","PI-ZA"],["🧃","SUC"],
+["👔","CĂ-MA-ȘĂ"],["🧥","PAL-TON"],["🧣","FU-LAR"],["🧤","MĂ-NU-ȘĂ"],["🧦","ȘO-SE-TE"],["❄️","ZĂ-PA-DĂ"],["🏖️","NI-SIP"],
+["🏞️","RÂU"],["🚰","RO-BI-NET"],["🪑","BAN-CĂ"],["🎲","ZAR"],["🥁","TO-BĂ"],["🧺","COȘ"],["🔍","LU-PĂ"],["🧭","BU-SO-LĂ"],
+["🐾","UR-ME"],["🧳","VA-LI-ZĂ"],["🐀","ȘO-BO-LAN"],["🛤️","ȘI-NĂ"],["🚃","VA-GON"],["🔩","ȘU-RUB"],["🧑‍✈️","PI-LOT"],
+["🧑‍⚕️","DOC-TOR"],["⛸️","PA-TI-NĂ"],["🍆","VÂ-NĂ-TĂ"],["🪙","MO-NE-DĂ"]
+];
+const ALPHA="ABCDEFGHIJLMNOPRSTUVZĂÂÎȘȚ".split("");
+const ROUNDS=10;
+const $=id=>document.getElementById(id);
+let AC,list,idx,pos,letters,score,locked,cur;
+
+// ---------- sunete ----------
+function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();return AC}
+function tone(f,t,d,type="sine",v=.2){try{const a=ac(),o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;
+g.gain.setValueAtTime(v,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+d);
+o.connect(g);g.connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+d)}catch(e){}}
+const sfx={
+ tap:()=>tone(520,0,.1,"triangle"),
+ ok:()=>{tone(660,0,.12);tone(880,.1,.2)},
+ no:()=>{tone(200,0,.25,"sawtooth",.12);tone(150,.12,.25,"sawtooth",.12)},
+ win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,i*.13,.3,"triangle",.25)),
+ fin:()=>[523,659,784,659,784,1047,1319].forEach((f,i)=>tone(f,i*.12,.35,"triangle",.25))
+};
+
+// ---------- voce ----------
+let voice=null;
+function pickVoice(){const v=speechSynthesis.getVoices();voice=v.find(x=>/^ro/i.test(x.lang))||null}
+if("speechSynthesis"in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function say(txt,cb){
+ if(!("speechSynthesis"in window)){cb&&setTimeout(cb,300);return}
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(txt.toLowerCase());
+ u.lang="ro-RO";if(voice)u.voice=voice;u.rate=.85;u.pitch=1.1;
+ if(cb){u.onend=cb;u.onerror=cb}
+ speechSynthesis.speak(u);
+}
+function show(t){$("msg").textContent=t}
+
+// ---------- joc ----------
+function shuffle(a){return a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1])}
+function start(){
+ ac();sfx.tap();
+ list=shuffle(WORDS).slice(0,ROUNDS);idx=0;score=0;
+ $("start").classList.add("hide");$("end").classList.add("hide");$("game").classList.remove("hide");
+ say("Bine ai venit! Privește imaginea. Trage literele în căsuțe, ca să formezi cuvântul.",()=>round());
+}
+function round(){
+ const [pic,w]=list[idx];cur=w;
+ letters=w.replace(/-/g,"").split("");pos=0;locked=false;stack=[];sok=null;
+ $("pic").textContent=pic;$("count").textContent=(idx+1)+" / "+ROUNDS;$("stars").textContent="⭐ "+score;
+ // sloturi pe silabe
+ const S=$("slots");S.innerHTML="";let k=0;
+ w.split("-").forEach(s=>{const d=document.createElement("div");d.className="syl";
+  s.split("").forEach(()=>{const e=document.createElement("div");e.className="slot";e.dataset.i=k++;d.appendChild(e)});S.appendChild(d)});
+ mark();
+ // litere: cele ale cuvântului + 3 distractori
+ const extra=shuffle(ALPHA.filter(c=>!letters.includes(c))).slice(0,3);
+ const T=$("tiles");T.innerHTML="";
+ shuffle(letters.concat(extra)).forEach(c=>{const b=document.createElement("button");b.className="tile";b.textContent=c;
+  b.onpointerdown=e=>dragStart(e,b,c,null);T.appendChild(b)});
+ show("TRAGE LITERELE ÎN CĂSUȚE!");
+ say("Ce vezi în imagine? Trage literele în căsuțe, ca să formezi cuvântul.");
+}
+function mark(){document.querySelectorAll(".slot").forEach(s=>s.classList.toggle("cur",+s.dataset.i===pos))}
+let stack=[];
+function pick(b,c){
+ if(locked)return;ac();
+ const s=document.querySelector('.slot[data-i="'+pos+'"]');s.textContent=c;
+ b.classList.add("used");stack.push(b);pos++;sfx.tap();
+ if(pos<letters.length){mark();show("ALEGE URMĂTOAREA LITERĂ.");return}
+ const sl=[...document.querySelectorAll(".slot")];
+ sl.forEach(x=>x.classList.remove("cur"));
+ if(sl.map(x=>x.textContent).join("")===letters.join(""))done();
+ else{locked=true;sfx.no();show("MAI ÎNCEARCĂ! CUVÂNTUL NU E SCRIS CORECT.");
+  sl.forEach(x=>x.style.animation="shake .4s");
+  say("Mai încearcă! Cuvântul nu e scris corect.");
+  setTimeout(clearAll,1800)}
+}
+function clearAll(){
+ document.querySelectorAll(".slot").forEach(x=>{x.textContent="";x.style.animation=""});
+ document.querySelectorAll(".tile").forEach(t=>t.classList.remove("used"));
+ stack=[];pos=0;locked=false;mark();show("ÎNCEARCĂ DIN NOU!");
+}
+function undo(){
+ if(locked||!pos)return;
+ pos--;const s=document.querySelector('.slot[data-i="'+pos+'"]');s.textContent="";
+ stack.pop().classList.remove("used");mark();sfx.tap();
+}
+function pickOld(b,c){
+ if(locked)return;ac();
+ if(c===letters[pos]){
+  const s=document.querySelector('.slot[data-i="'+pos+'"]');s.textContent=c;s.classList.add("f");
+  b.classList.add("used");pos++;sfx.ok();
+  if(pos===letters.length)done();else{mark();show("BINE! CONTINUĂ!")}
+ }else{
+  sfx.no();b.classList.add("bad");setTimeout(()=>b.classList.remove("bad"),450);
+  show("MAI ÎNCEARCĂ! ALEGE ALTĂ LITERĂ.");
+  say("Mai încearcă! Alege altă literă.");
+ }
+}
+function done(){
+ locked=true;document.querySelectorAll(".slot").forEach(s=>s.classList.remove("cur"));setTimeout(()=>readSyl(celebrate),1000);
+}
+function readSyl(cb){
+ const sy=cur.split("-"),els=[...document.querySelectorAll(".syl")],clr=()=>els.forEach(e=>e.classList.remove("hl","hl2"));
+ let i=0;
+ (function nxt(){
+  clr();
+  if(i<sy.length){els[i].classList.add("hl");show(sy[i]);say(sy[i],()=>{i++;setTimeout(nxt,300)});return}
+  if(sy.length>1){els.forEach(e=>e.classList.add("hl2"));show(cur.replace(/-/g,""));say(cur.replace(/-/g,""),()=>{clr();cb()})}else cb();
+ })();
+}
+function celebrate(){
+ document.querySelectorAll(".slot").forEach(s=>s.classList.add("f"));score++;$("stars").textContent="⭐ "+score;
+ document.querySelectorAll(".slot").forEach(s=>s.classList.remove("cur"));
+ $("pic").classList.add("pop");setTimeout(()=>$("pic").classList.remove("pop"),600);
+ sfx.win();confetti();
+ show("BRAVO! "+cur+" ✔");
+ const syl=cur.split("-");
+ setTimeout(()=>say("Bravo! Ai format cuvântul "+cur.replace(/-/g,""+"")+". "+(syl.length>1?"Are "+(syl.length==2?"două":"trei")+" silabe: "+syl.join(", "):"Are o singură silabă."),()=>{
+  idx++;if(idx<ROUNDS)setTimeout(round,500);else finish()}),700);
+}
+function finish(){
+ $("game").classList.add("hide");$("end").classList.remove("hide");
+ $("endstars").textContent="⭐".repeat(score);
+ $("endtxt").textContent="FELICITĂRI! AI FORMAT "+score+" CUVINTE!";
+ sfx.fin();confetti(90);
+ setTimeout(()=>say("Felicitări! Ai terminat jocul. Ești foarte bun!"),900);
+}
+// ---------- drag & drop (pointer events: mouse, deget, creion) ----------
+function mark(){}
+function dragStart(e,b,c,fromSlot){
+ if(locked)return;ac();e.preventDefault();sfx.tap();
+ const g=document.createElement("div");g.className="ghost";g.textContent=c;document.body.appendChild(g);
+ const mv=ev=>{g.style.left=ev.clientX+"px";g.style.top=ev.clientY+"px"};mv(e);
+ if(fromSlot)fromSlot.classList.add("lift");else b.classList.add("drag");
+ const up=ev=>{
+  removeEventListener("pointermove",mv);removeEventListener("pointerup",up);removeEventListener("pointercancel",up);
+  g.remove();b.classList.remove("drag");if(fromSlot)fromSlot.classList.remove("lift");
+  const el=document.elementFromPoint(ev.clientX,ev.clientY),s=el&&el.closest?el.closest(".slot"):null;
+  if(s&&!s.textContent){
+   if(fromSlot){fromSlot.textContent="";fromSlot._t=null}
+   s.textContent=c;s._t=b;b.classList.add("used");sfx.ok();check();
+  }else if(fromSlot&&!s){fromSlot.textContent="";fromSlot._t=null;b.classList.remove("used");sylCheck()}
+ };
+ addEventListener("pointermove",mv);addEventListener("pointerup",up);addEventListener("pointercancel",up);
+}
+$("slots").addEventListener("pointerdown",e=>{
+ const s=e.target.closest(".slot");if(s&&s.textContent&&s._t)dragStart(e,s._t,s.textContent,s);
+});
+let sok=null;
+function sylCheck(){
+ const sy=cur.split("-"),sl=[...document.querySelectorAll(".slot")],els=[...document.querySelectorAll(".syl")];
+ if(!sok||sok.w!==cur)sok={w:cur,f:[]};
+ let k=0;
+ sy.forEach((s,j)=>{
+  const part=sl.slice(k,k+s.length);k+=s.length;
+  const ok=part.every(x=>x.textContent)&&part.map(x=>x.textContent).join("")===s;
+  if(ok&&!sok.f[j]){sok.f[j]=true;els[j].classList.add("good");sfx.ok();say(s)}
+  else if(!ok&&sok.f[j]){sok.f[j]=false;els[j].classList.remove("good")}
+ });
+}
+function check(){
+ sylCheck();
+ const sl=[...document.querySelectorAll(".slot")];
+ if(sl.some(x=>!x.textContent))return;
+ if(sl.map(x=>x.textContent).join("")===letters.join(""))return done();
+ locked=true;sfx.no();show("MAI ÎNCEARCĂ! CUVÂNTUL NU E SCRIS CORECT.");
+ sl.forEach(x=>x.style.animation="shake .4s");
+ setTimeout(()=>say("Mai încearcă! Cuvântul nu e scris corect."),900);
+ setTimeout(clearAll,2800);
+}
+function clearAll(){
+ document.querySelectorAll(".slot").forEach(x=>{x.textContent="";x._t=null;x.style.animation=""});
+ document.querySelectorAll(".tile").forEach(t=>t.classList.remove("used"));
+ sok=null;document.querySelectorAll(".syl").forEach(e=>e.classList.remove("good"));
+ locked=false;show("ÎNCEARCĂ DIN NOU!");
+}
+function undo(){if(locked)return;sfx.tap();clearAll();show("TRAGE LITERELE ÎN CĂSUȚE!")}
+$("go").onclick=start;$("undo").onclick=undo;$("again").onclick=start;
+$("hear").onclick=()=>{ac();sfx.tap();say("Ce vezi în imagine? Trage literele în căsuțe, ca să formezi cuvântul.")};
+
+// ---------- confetti ----------
+const cv=$("cv"),cx=cv.getContext("2d");let P=[];
+function confetti(n=50){cv.width=innerWidth;cv.height=innerHeight;
+ for(let i=0;i<n;i++)P.push({x:Math.random()*cv.width,y:-10,vx:(Math.random()-.5)*4,vy:2+Math.random()*4,c:"hsl("+Math.random()*360+",85%,60%)",r:4+Math.random()*5});
+ if(P.length===n)requestAnimationFrame(tick)}
+function tick(){cx.clearRect(0,0,cv.width,cv.height);
+ P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;cx.fillStyle=p.c;cx.fillRect(p.x,p.y,p.r,p.r*1.6)});
+ P=P.filter(p=>p.y<cv.height);if(P.length)requestAnimationFrame(tick);else cx.clearRect(0,0,cv.width,cv.height)}
+</script>
+</body>
+</html>
